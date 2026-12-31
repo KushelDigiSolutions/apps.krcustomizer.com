@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import langEng from "@/lang/en";
 import prisma from "@/lib/prisma";
+import { ensureSessionTable } from "@/lib/session";
 import { AddMetafieldProduct } from "@/lib/product/metafields";
 import { RegisterOrderWebhook } from "@/lib/shopify-webhooks";
 import { getCurrentShopifyVersion } from "@/lib/shopifyVersion";
@@ -99,6 +100,7 @@ export async function GET(req: Request) {
     const scope = data.scope || process.env.SHOPIFY_API_SCOPES || "";
 
     // 5. Store session in Prisma database
+    await ensureSessionTable();
     await prisma.session.upsert({
       where: { shop },
       update: {
