@@ -24,6 +24,7 @@ export default function Header({ isActiveMenu, backRoute }: HeaderProps) {
       { href: "/products", label: "Products", key: "products" },
       { href: "/orders", label: "Orders", key: "orders" },
       { href: "/settings", label: "Settings", key: "settings" },
+      { href: "/billing", label: "Billing & Plan", key: "billing" },
     ];
 
     //Include both shop & host if available
@@ -78,10 +79,10 @@ export default function Header({ isActiveMenu, backRoute }: HeaderProps) {
     return (
       <Link
         href={href}
-        className={`navbar-links px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200 ${
+        className={`navbar-links px-3 py-2 text-sm font-medium transition-colors duration-200 ${
           active 
-            ? 'nav-active bg-blue-100 text-blue-700 border-b-2 border-blue-500' 
-            : 'text-gray-600 hover:text-blue-600 hover:bg-gray-100'
+            ? 'text-gray-900 border-b-2 border-yellow-400 font-semibold' 
+            : 'text-gray-600 hover:text-gray-900'
         } ${isLoading ? 'opacity-50 pointer-events-none' : ''}`}
         onClick={() => setIsOpen(false)}
         aria-current={active ? 'page' : undefined}
@@ -123,10 +124,10 @@ export default function Header({ isActiveMenu, backRoute }: HeaderProps) {
                 >
                   <img
                     className="app-top-logo"
-                    src="/assets/app-logo.png"
+                    src="https://res.cloudinary.com/dd9tagtiw/image/upload/v1767704966/Kr_Customizer_ytchaw.svg"
                     width="180"
                     height="45"
-                    alt="App Logo"
+                    alt="KR Customizer"
                   />
                 </Link>
               )}

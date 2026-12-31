@@ -25,12 +25,13 @@ export default async function Dashboard(props: {
   }
 
   //  Example API call to Shopify REST
-  let shopData;
-  try {
-    shopData = await shopifyFetch(shop, session.accessToken, "shop.json");
-  } catch (err) {
-    console.error("Shopify fetch error:", err);
-    return <div>Failed to load shop data</div>;
+  if (!(process.env.NODE_ENV !== "production" && session.accessToken === "local_dummy_token")) {
+    try {
+      await shopifyFetch(shop, session.accessToken, "shop.json");
+    } catch (err) {
+      console.error("Shopify fetch error:", err);
+      return <div>Failed to load shop data</div>;
+    }
   }
 
   return (

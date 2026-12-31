@@ -38,6 +38,25 @@ const Products = () => {
 
   const [isSearchActive, setIsSearchActive] = useState(false);
   const [searchProductId, setSearchProductId] = useState("");
+  const [billingGate, setBillingGate] = useState<{
+    can_add_product: boolean;
+    lock_reason: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!shop) return;
+    authenticatedFetch(`/api/billing/status?shop=${encodeURIComponent(shop)}`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (json?.status && json?.entitlements) {
+          setBillingGate({
+            can_add_product: Boolean(json.entitlements.can_add_product),
+            lock_reason: json.entitlements.lock_reason || null,
+          });
+        }
+      })
+      .catch(() => undefined);
+  }, [shop]);
 
   const [paginationData, setPaginationData] = useState({
     total: 0,
@@ -181,13 +200,50 @@ const Products = () => {
           </Flex>
 
           <FlexItem>
-            <Link href={`/product-add?shop=${shop}&host=${host}`}>
-              <Button actionType="normal" isLoading={false} variant="primary">
+            {billingGate !== null && !billingGate.can_add_product ? (
+              <Button
+                actionType="normal"
+                variant="primary"
+                disabled
+              >
                 <AddIcon /> Add product for design
               </Button>
-            </Link>
+            ) : (
+              <Link href={`/product-add?shop=${shop}&host=${host}`}>
+                <Button actionType="normal" isLoading={false} variant="primary">
+                  <AddIcon /> Add product for design
+                </Button>
+              </Link>
+            )}
           </FlexItem>
         </Flex>
+
+        {billingGate !== null && !billingGate.can_add_product && (
+          <Message
+            header={
+              billingGate.lock_reason === "PRODUCT_LIMIT_REACHED"
+                ? "Product Limit Reached"
+                : billingGate.lock_reason === "TRIAL_EXPIRED"
+                ? "Free Trial Expired"
+                : "Active Subscription or Free Trial Required"
+            }
+            marginVertical="medium"
+            messages={[
+              {
+                text:
+                  billingGate.lock_reason === "PRODUCT_LIMIT_REACHED"
+                    ? "You have reached the maximum product limit on your current plan. Upgrade on Billing & Plan to add more products."
+                    : "Please start a free trial or activate a subscription plan on Billing & Plan before adding products for design.",
+                link: {
+                  text: "Go to Billing & Plan",
+                  href: shop && host ? `/billing?shop=${shop}&host=${host}` : `/billing?shop=${shop}`,
+                },
+              },
+            ]}
+            type="warning"
+            style={{ marginBottom: "20px" }}
+          />
+        )}
 
         {pageSuccess && (
           <Message
