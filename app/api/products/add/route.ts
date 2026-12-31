@@ -5,6 +5,7 @@ import { getValidSession } from "@/lib/session";
 import langEng from "@/lang/en";
 import { ShopInfo } from "@/lib/shopInfo";
 import { verifyShopifySessionToken, isValidShopDomain } from "@/lib/auth";
+import { BACKEND_URL } from "@/lib/billingProxy";
 
 export async function POST(request: NextRequest) {
   try {
@@ -31,6 +32,30 @@ export async function POST(request: NextRequest) {
     if (!session) {
       return NextResponse.json({ error: "Store session not found" }, { status: 401 });
     }
+
+    // Enforce active subscription / free trial & product limit
+    try {
+      const billRes = await fetch(
+        `${BACKEND_URL}/api/billing/status?platform=shopify&store_identifier=${encodeURIComponent(shop)}`,
+        { cache: "no-store" }
+      );
+      if (billRes.ok) {
+        const billData = await billRes.json();
+        if (billData?.entitlements && billData.entitlements.can_add_product === false) {
+          const reason = billData.entitlements.lock_reason || "SUBSCRIPTION_REQUIRED";
+          return NextResponse.json(
+            {
+              error:
+                reason === "PRODUCT_LIMIT_REACHED"
+                  ? "Product limit reached for your current plan. Please upgrade on Billing & Plan."
+                  : "Active subscription or free trial required to add products.",
+              code: reason,
+            },
+            { status: 403 }
+          );
+        }
+      }
+    } catch {}
 
     const accessToken = session.accessToken;
 
