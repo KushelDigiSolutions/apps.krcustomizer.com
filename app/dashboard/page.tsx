@@ -24,13 +24,16 @@ export default async function Dashboard(props: {
     return redirect(`/api/auth/install?shop=${encodeURIComponent(shop)}`);
   }
 
-  //  Example API call to Shopify REST
+  // Verify token against Shopify REST; redirect to OAuth only on 401
   if (!(process.env.NODE_ENV !== "production" && session.accessToken === "local_dummy_token")) {
     try {
       await shopifyFetch(shop, session.accessToken, "shop.json");
-    } catch (err) {
-      console.error("Shopify fetch error:", err);
-      return <div>Failed to load shop data</div>;
+    } catch (err: any) {
+      const msg = String(err?.message || "");
+      console.error("Shopify fetch error:", msg);
+      if (msg.includes("HTTP 401")) {
+        return redirect(`/api/auth/install?shop=${encodeURIComponent(shop)}`);
+      }
     }
   }
 
