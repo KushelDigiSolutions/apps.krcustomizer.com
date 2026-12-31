@@ -28,19 +28,34 @@ export async function GET(req: Request) {
     redirectUri
   )}&state=${state}&grant_options[]=per-user`;
 
-  // Frame breakout HTML required by Shopify embedded apps
+  // Frame breakout HTML required by Shopify embedded apps (App Bridge v4 + user-gesture fallback)
   const html = `<!DOCTYPE html>
 <html>
   <head>
+    <meta name="shopify-api-key" content="${process.env.SHOPIFY_API_KEY || ""}" />
+    <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
     <script type="text/javascript">
-      if (window.top === window.self) {
-        window.location.href = "${installUrl}";
-      } else {
-        window.top.location.href = "${installUrl}";
-      }
+      (function () {
+        var url = ${JSON.stringify(installUrl)};
+        try {
+          if (window.top === window.self) {
+            window.location.href = url;
+          } else {
+            window.open(url, "_top");
+          }
+        } catch (e) {
+          // User can click the fallback button below if browser blocks automatic top-level redirect
+        }
+      })();
     </script>
   </head>
-  <body>Redirecting to Shopify authorization...</body>
+  <body style="font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f7f8fa;margin:0;">
+    <div style="background:#fff;padding:28px 32px;border-radius:14px;border:1px solid #e5e7eb;text-align:center;max-width:420px;box-shadow:0 4px 16px rgba(17,24,39,0.06);">
+      <h2 style="margin:0 0 8px;font-size:18px;color:#111827;">Authorize KR Customizer</h2>
+      <p style="margin:0 0 18px;font-size:14px;color:#4b5563;">Click below if Shopify authorization does not open automatically.</p>
+      <a href="${installUrl}" target="_top" style="display:inline-block;padding:10px 22px;background:#ffd400;color:#111827;border:1.5px solid #111827;border-radius:9999px;font-weight:600;text-decoration:none;font-size:14px;">Continue to Shopify</a>
+    </div>
+  </body>
 </html>`;
 
   const response = new Response(html, {
