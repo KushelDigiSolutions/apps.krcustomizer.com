@@ -10,7 +10,7 @@ import languageEN from "@/lang/en";
 import billingStyles from "../billing/billing.module.css";
 import stylesPage from "./dashboard.module.css";
 
-const DEMO_CALENDLY_URL = "https://calendly.com/krcustomizer-sales/30min";
+const DEMO_CALENDLY_URL = "https://cal.com/sales-teams-edszt2/30min";
 
 const Index = () => {
   // const router = useRouter();

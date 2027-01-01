@@ -13,7 +13,7 @@ import {
   Text,
   Textarea,
 } from '@bigcommerce/big-design';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import UpgradeRequestModal from '../components/billing/UpgradeRequestModal';
 import Header from '../components/header';
 import Loading from '../components/loading';
@@ -26,7 +26,7 @@ const BACKEND_URL =
   (process.env.NODE_ENV === 'production'
     ? 'https://backend.krcustomizer.com'
     : 'http://localhost:5000');
-const DEMO_CALENDLY_URL = 'https://calendly.com/krcustomizer-sales/30min';
+const DEMO_CALENDLY_URL = 'https://cal.com/sales-teams-edszt2/30min';
 
 function calcPercent(used: number, max: number | null | undefined) {
   if (!max || max <= 0) return 0;
@@ -78,6 +78,34 @@ export default function BillingPage() {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [startingTrial, setStartingTrial] = useState(false);
+  const [invoicePreview, setInvoicePreview] = useState<{
+    open: boolean;
+    loading: boolean;
+    html: string;
+    title: string;
+  }>({ open: false, loading: false, html: '', title: 'Invoice Preview' });
+  const invoiceIframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  const openInvoicePreview = async (invoiceId: number | string, label?: string) => {
+    if (!shop) return;
+    setInvoicePreview({
+      open: true,
+      loading: true,
+      html: '',
+      title: label ? `Invoice ${label}` : 'Quote / Invoice Preview',
+    });
+    try {
+      const res = await authenticatedFetch(
+        `/api/billing/invoice/${invoiceId}/pdf?shop=${encodeURIComponent(shop)}`
+      );
+      if (!res.ok) throw new Error('Failed to load invoice preview');
+      const html = await res.text();
+      setInvoicePreview((prev) => ({ ...prev, loading: false, html }));
+    } catch {
+      setInvoicePreview({ open: false, loading: false, html: '', title: 'Invoice Preview' });
+      setMessage({ type: 'error', text: 'Failed to load invoice preview.' });
+    }
+  };
 
   const [inquiry, setInquiry] = useState({
     requested_2d: true,
@@ -573,7 +601,7 @@ export default function BillingPage() {
                       <Button
                         variant="subtle"
                         onClick={() =>
-                          window.open(`${BACKEND_URL}/api/billing/invoice/${pendingInvoice.id}/pdf`, '_blank')
+                          openInvoicePreview(pendingInvoice.id, pendingInvoice.invoice_number)
                         }
                       >
                         Download Quote / Invoice (PDF)
@@ -1157,9 +1185,7 @@ export default function BillingPage() {
                       <Flex flexGap="0.5rem">
                         <Button
                           variant="secondary"
-                          onClick={() =>
-                            window.open(`${BACKEND_URL}/api/billing/invoice/${row.id}/pdf`, '_blank')
-                          }
+                          onClick={() => openInvoicePreview(row.id, row.invoice_number)}
                         >
                           Download PDF
                         </Button>
@@ -1425,6 +1451,106 @@ export default function BillingPage() {
           </div>
         </div>
       </Modal>
+
+      {invoicePreview.open && (
+        <div
+          onClick={() => setInvoicePreview({ open: false, loading: false, html: '', title: 'Invoice Preview' })}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(17, 24, 39, 0.65)',
+            backdropFilter: 'blur(3px)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '1040px',
+              background: '#ffffff',
+              borderRadius: '16px',
+              boxShadow: '0 25px 60px rgba(0, 0, 0, 0.3)',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              maxHeight: '92vh',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '14px 20px',
+                background: '#111827',
+                color: '#ffffff',
+                borderBottom: '2px solid #FFD400',
+              }}
+            >
+              <div style={{ fontSize: '15px', fontWeight: 600 }}>{invoicePreview.title}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <button
+                  type="button"
+                  disabled={invoicePreview.loading}
+                  onClick={() => {
+                    invoiceIframeRef.current?.contentWindow?.focus();
+                    invoiceIframeRef.current?.contentWindow?.print();
+                  }}
+                  style={{
+                    background: '#FFD400',
+                    color: '#111827',
+                    border: '1.5px solid #FFD400',
+                    borderRadius: '9999px',
+                    padding: '6px 16px',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: invoicePreview.loading ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  Print / Save as PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInvoicePreview({ open: false, loading: false, html: '', title: 'Invoice Preview' })}
+                  style={{
+                    background: 'rgba(255,255,255,0.12)',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    width: '32px',
+                    height: '32px',
+                    fontSize: '18px',
+                    lineHeight: '32px',
+                    cursor: 'pointer',
+                  }}
+                  aria-label="Close invoice preview"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+            <div style={{ flex: 1, background: '#f7f8fa', overflow: 'hidden' }}>
+              {invoicePreview.loading ? (
+                <div style={{ padding: '60px 20px', textAlign: 'center', color: '#4b5563', fontSize: '14px' }}>
+                  Loading invoice...
+                </div>
+              ) : (
+                <iframe
+                  ref={invoiceIframeRef}
+                  title={invoicePreview.title}
+                  srcDoc={invoicePreview.html}
+                  style={{ width: '100%', height: '80vh', border: 'none', display: 'block', background: '#f7f8fa' }}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </Box>
   );
 }
