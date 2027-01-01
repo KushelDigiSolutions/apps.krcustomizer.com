@@ -13,7 +13,7 @@ import {
   Text,
   Textarea,
 } from '@bigcommerce/big-design';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import UpgradeRequestModal from '../components/billing/UpgradeRequestModal';
 import Header from '../components/header';
 import Loading from '../components/loading';
@@ -26,7 +26,7 @@ const BACKEND_URL =
   (process.env.NODE_ENV === 'production'
     ? 'https://backend.krcustomizer.com'
     : 'http://localhost:5000');
-const DEMO_CALENDLY_URL = 'https://calendly.com/krcustomizer-sales/30min';
+const DEMO_CALENDLY_URL = 'https://cal.com/sales-teams-edszt2/30min';
 
 function calcPercent(used: number, max: number | null | undefined) {
   if (!max || max <= 0) return 0;
@@ -78,6 +78,33 @@ export default function BillingPage() {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [startingTrial, setStartingTrial] = useState(false);
+  const [invoicePreview, setInvoicePreview] = useState<{
+    open: boolean;
+    loading: boolean;
+    html: string;
+    title: string;
+  }>({ open: false, loading: false, html: '', title: 'Invoice Preview' });
+  const invoiceIframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  const openInvoicePreview = async (invoiceId: number | string, label?: string) => {
+    if (!shop) return;
+    setInvoicePreview({
+      open: true,
+      loading: true,
+      html: '',
+      title: label ? `Invoice ${label}` : 'Quote / Invoice Preview',
+    });
+    try {
+      const res = await authenticatedFetch(
+        `/api/billing/invoice/${invoiceId}/pdf?shop=${encodeURIComponent(shop)}`
+      );
+      const html = await res.text();
+      setInvoicePreview((prev) => ({ ...prev, loading: false, html }));
+    } catch {
+      setInvoicePreview({ open: false, loading: false, html: '', title: 'Invoice Preview' });
+      setMessage({ type: 'error', text: 'Failed to load invoice preview.' });
+    }
+  };
 
   const [inquiry, setInquiry] = useState({
     requested_2d: true,
@@ -573,7 +600,7 @@ export default function BillingPage() {
                       <Button
                         variant="subtle"
                         onClick={() =>
-                          window.open(`${BACKEND_URL}/api/billing/invoice/${pendingInvoice.id}/pdf`, '_blank')
+                          openInvoicePreview(pendingInvoice.id, pendingInvoice.invoice_number)
                         }
                       >
                         Download Quote / Invoice (PDF)
@@ -1157,9 +1184,7 @@ export default function BillingPage() {
                       <Flex flexGap="0.5rem">
                         <Button
                           variant="secondary"
-                          onClick={() =>
-                            window.open(`${BACKEND_URL}/api/billing/invoice/${row.id}/pdf`, '_blank')
-                          }
+                          onClick={() => openInvoicePreview(row.id, row.invoice_number)}
                         >
                           Download PDF
                         </Button>
@@ -1424,6 +1449,39 @@ export default function BillingPage() {
             </button>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        isOpen={invoicePreview.open}
+        onClose={() => setInvoicePreview({ open: false, loading: false, html: '', title: 'Invoice Preview' })}
+        header={invoicePreview.title}
+        actions={[
+          {
+            text: 'Close',
+            variant: 'subtle',
+            onClick: () => setInvoicePreview({ open: false, loading: false, html: '', title: 'Invoice Preview' }),
+          },
+          {
+            text: 'Print / Save as PDF',
+            onClick: () => {
+              invoiceIframeRef.current?.contentWindow?.focus();
+              invoiceIframeRef.current?.contentWindow?.print();
+            },
+          },
+        ]}
+      >
+        {invoicePreview.loading ? (
+          <Box padding="medium">
+            <Text>Loading invoice...</Text>
+          </Box>
+        ) : (
+          <iframe
+            ref={invoiceIframeRef}
+            title={invoicePreview.title}
+            srcDoc={invoicePreview.html}
+            style={{ width: '100%', height: '70vh', border: '1px solid #e5e7eb', borderRadius: '8px', background: '#fff' }}
+          />
+        )}
       </Modal>
     </Box>
   );
