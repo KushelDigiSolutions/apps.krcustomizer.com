@@ -98,6 +98,7 @@ export default function BillingPage() {
       const res = await authenticatedFetch(
         `/api/billing/invoice/${invoiceId}/pdf?shop=${encodeURIComponent(shop)}`
       );
+      if (!res.ok) throw new Error('Failed to load invoice preview');
       const html = await res.text();
       setInvoicePreview((prev) => ({ ...prev, loading: false, html }));
     } catch {
